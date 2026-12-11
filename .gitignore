@@ -31,6 +31,8 @@ Thumbs.db
 artifacts/
 .gradle-home/
 .kiro/
+desktop/**/bin/
+desktop/**/obj/
 
 # Android signing (never commit keystores or their passwords)
 keystore.properties
