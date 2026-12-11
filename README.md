@@ -1,11 +1,12 @@
 # TodoCloud
 
-TodoCloud 是一个 Android 待办事项应用，支持云端登录、任务同步、日历、可自定义提醒，以及通过截图和聊天记录自动生成任务。
+TodoCloud 包含 Android 待办事项应用和 Windows 收件匣客户端。Android 版支持云端登录、任务同步、日历、可自定义提醒，以及通过截图和聊天记录自动生成任务。
 
-当前项目拆分为两个独立部分：
+当前项目包含三个独立部分：
 
 - `mobile/`：Kotlin + Jetpack Compose Android 客户端
 - `server/`：FastAPI 云端服务
+- `desktop/`：Windows 收件匣客户端（邮箱密码登录，与手机同步想法）
 
 基础设施使用 PostgreSQL、Redis 和 MinIO，统一通过 Docker Compose 启动。
 
@@ -27,6 +28,7 @@ TodoCloud 是一个 Android 待办事项应用，支持云端登录、任务同�
 TodoCloud/
 ├── mobile/                  # Android 客户端
 ├── server/                  # FastAPI 服务端
+├── desktop/                 # Windows 收件匣客户端
 ├── docs/                    # 架构与开发文档
 └── docker-compose.yml       # 本地基础设施
 ```
@@ -62,5 +64,6 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 - [API 约定](docs/api-contract.md)
 - [数据模型](docs/data-model.md)
 - [开发说明](docs/development.md)
+- [Windows 收件匣](desktop/README.md)
 - [协作分工与分支规范](docs/branch-collaboration.md)（Kiro / Codex 必读）
 
