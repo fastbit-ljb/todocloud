@@ -12,18 +12,33 @@ public sealed class CloudApi : IDisposable
     public const string DefaultBaseUrl = "https://jiabocloud.xyz/api/v1/";
 
     private readonly HttpClient _http;
+    private readonly WindowsSessionStore? _store;
     private readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
-    private string? _accessToken;
-    private string? _refreshToken;
+    private TokenResponse? _session;
 
-    public string? Email { get; private set; }
-    public bool IsSignedIn => _refreshToken is not null;
+    public string? Email => _session?.User.Email;
+    public bool IsSignedIn => _session is not null;
+    public string? SessionWarning { get; private set; }
 
-    public CloudApi(HttpClient? http = null)
+    public CloudApi(HttpClient? http = null, WindowsSessionStore? store = null)
     {
+        _store = store;
         _http = http ?? new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
         _http.BaseAddress = new Uri(DefaultBaseUrl);
         _http.Timeout = TimeSpan.FromSeconds(20);
+    }
+
+    public bool RestoreSession()
+    {
+        var session = _store?.Load();
+        if (session is null) return false;
+        if (!IsValid(session))
+        {
+            ClearSession();
+            throw new CloudApiException("保存的登录信息不完整，请重新登录。");
+        }
+        _session = session;
+        return true;
     }
 
     public async Task LoginAsync(string email, string password)
@@ -35,7 +50,6 @@ public sealed class CloudApi : IDisposable
         await RequireSuccessAsync(response);
         var session = await ReadJsonAsync<TokenResponse>(response)
             ?? throw new CloudApiException("服务器返回了空的登录结果。");
-        ValidateSession(session);
         SetSession(session);
     }
 
@@ -73,7 +87,7 @@ public sealed class CloudApi : IDisposable
 
     public async Task LogoutAsync()
     {
-        var refresh = _refreshToken;
+        var refresh = _session?.RefreshToken;
         ClearSession();
         if (refresh is null) return;
         try
@@ -88,33 +102,34 @@ public sealed class CloudApi : IDisposable
 
     private async Task<HttpResponseMessage> SendAuthorizedAsync(Func<HttpRequestMessage> requestFactory)
     {
-        if (_accessToken is null) throw new CloudApiException("登录已失效，请重新登录。");
-        var response = await SendAsync(requestFactory, _accessToken);
+        if (_session is null) throw new CloudApiException("登录已失效，请重新登录。");
+        var response = await SendAsync(requestFactory, _session.AccessToken);
         if (response.StatusCode != HttpStatusCode.Unauthorized) return response;
         response.Dispose();
 
-        if (!await RefreshAsync())
+        await RefreshAsync(_session.RefreshToken);
+        response = await SendAsync(requestFactory, _session.AccessToken);
+        if (response.StatusCode != HttpStatusCode.Unauthorized) return response;
+        response.Dispose();
+        ClearSession();
+        throw new CloudApiException("登录已失效，请重新登录。");
+    }
+
+    private async Task RefreshAsync(string refresh)
+    {
+        using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Post, "auth/refresh")
+        {
+            Content = JsonContent.Create(new { refresh_token = refresh }),
+        });
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
             ClearSession();
             throw new CloudApiException("登录已过期，请重新登录。");
         }
-        return await SendAsync(requestFactory, _accessToken);
-    }
-
-    private async Task<bool> RefreshAsync()
-    {
-        if (_refreshToken is null) return false;
-        using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Post, "auth/refresh")
-        {
-            Content = JsonContent.Create(new { refresh_token = _refreshToken }),
-        });
-        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) return false;
         await RequireSuccessAsync(response);
         var session = await ReadJsonAsync<TokenResponse>(response)
             ?? throw new CloudApiException("服务器返回了空的续期结果。");
-        ValidateSession(session);
         SetSession(session);
-        return true;
     }
 
     private async Task<HttpResponseMessage> SendAsync(Func<HttpRequestMessage> requestFactory, string? bearer = null)
@@ -149,7 +164,8 @@ public sealed class CloudApi : IDisposable
         try
         {
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            if (json.RootElement.TryGetProperty("detail", out var detail) && detail.ValueKind == JsonValueKind.String)
+            if (json.RootElement.ValueKind == JsonValueKind.Object
+                && json.RootElement.TryGetProperty("detail", out var detail) && detail.ValueKind == JsonValueKind.String)
                 message = detail.GetString() ?? message;
         }
         catch (JsonException) { /* Keep the status-based message. */ }
@@ -170,23 +186,22 @@ public sealed class CloudApi : IDisposable
 
     private void SetSession(TokenResponse session)
     {
-        _accessToken = session.AccessToken;
-        _refreshToken = session.RefreshToken;
-        Email = session.User.Email;
+        if (!IsValid(session))
+            throw new CloudApiException("服务器返回的登录信息不完整，请稍后重试。");
+        _session = session;
+        SessionWarning = _store?.TrySave(session) == false
+            ? "无法保存登录状态，下次打开时可能需要重新登录。" : null;
     }
 
-    private static void ValidateSession(TokenResponse session)
-    {
-        if (string.IsNullOrWhiteSpace(session.AccessToken) || string.IsNullOrWhiteSpace(session.RefreshToken)
-            || string.IsNullOrWhiteSpace(session.User.Email))
-            throw new CloudApiException("服务器返回的登录信息不完整，请稍后重试。");
-    }
+    private static bool IsValid(TokenResponse session) =>
+        !string.IsNullOrWhiteSpace(session.AccessToken) && !string.IsNullOrWhiteSpace(session.RefreshToken)
+        && !string.IsNullOrWhiteSpace(session.User?.Email);
 
     private void ClearSession()
     {
-        _accessToken = null;
-        _refreshToken = null;
-        Email = null;
+        _session = null;
+        SessionWarning = _store?.TryClear() == false
+            ? "未能删除本机登录信息，请检查文件权限，避免下次打开时自动登录。" : null;
     }
 
     public void Dispose() => _http.Dispose();

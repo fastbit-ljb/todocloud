@@ -4,7 +4,7 @@
         Title="TodoCloud · 收件匣" Width="1040" Height="730" MinWidth="760" MinHeight="570"
         WindowStartupLocation="CenterScreen" Background="{StaticResource Surface}">
     <Grid>
-        <Grid x:Name="LoginView">
+        <Grid x:Name="LoginView" Visibility="Collapsed">
             <Border Width="430" Padding="38" Background="White" BorderBrush="{StaticResource Line}"
                     BorderThickness="1" CornerRadius="20" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <StackPanel>
@@ -24,7 +24,7 @@
                                Visibility="Collapsed" Margin="0,13,0,0" />
                     <Button x:Name="LoginButton" Content="登录" Style="{StaticResource PrimaryButton}"
                             Margin="0,26,0,0" Height="44" Click="LoginButton_Click" />
-                    <TextBlock Text="使用手机 TodoCloud 的同一邮箱和密码" Foreground="{StaticResource Muted}"
+                    <TextBlock Text="使用手机端的邮箱和密码，下次打开时自动登录。" Foreground="{StaticResource Muted}"
                                FontSize="12" TextAlignment="Center" Margin="0,19,0,0" />
                 </StackPanel>
             </Border>
@@ -56,6 +56,8 @@
                     <StackPanel Grid.Row="3">
                         <Border Height="1" Background="{StaticResource Line}" Margin="0,0,0,17" />
                         <TextBlock x:Name="AccountText" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="当前账号" />
+                        <TextBlock x:Name="SessionWarning" Visibility="Collapsed" FontSize="12" TextWrapping="Wrap"
+                                   Foreground="#A1453E" Margin="0,8,0,0" />
                         <Button Content="退出登录" Style="{StaticResource TextButton}" HorizontalAlignment="Left"
                                 Margin="-9,10,0,0" Click="LogoutButton_Click" />
                     </StackPanel>

@@ -1,20 +1,88 @@
 using System.Net;
 using System.Net.Http;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using TodoCloud.Desktop;
 
-var handler = new ScriptedHandler();
-using var api = new CloudApi(new HttpClient(handler));
-await api.LoginAsync("user@example.com", "correct-password");
-Check(api.IsSignedIn && api.Email == "user@example.com", "login session");
-var ideas = await api.ListIdeasAsync();
-Check(ideas.Count == 1 && ideas[0].Id == 42 && ideas[0].Items[0].Content == "细节", "idea response");
-await api.CreateIdeaAsync("新想法");
-await api.UpdateIdeaAsync(42, "修改正文");
-await api.DeleteIdeaAsync(42);
-await api.LogoutAsync();
-Check(!api.IsSignedIn && handler.Step == 8, "logout and request sequence");
+var directory = Directory.CreateTempSubdirectory("TodoCloud-Smoke-");
+var path = Path.Combine(directory.FullName, "session.dat");
+try
+{
+    using var handler = new ScriptedHandler();
+    CloudApi Start() => new(new HttpClient(handler, disposeHandler: false), new WindowsSessionStore(path));
+    using (var api = Start())
+    {
+        Check(!api.RestoreSession(), "first start");
+        await api.LoginAsync("user@example.com", "correct-password");
+        Check(api.IsSignedIn && api.Email == "user@example.com" && api.SessionWarning is null, "login session");
+    }
+
+    var saved = File.ReadAllBytes(path);
+    Check(!Encoding.UTF8.GetString(saved).Contains("user@example.com"), "no plaintext account");
+    var json = ProtectedData.Unprotect(saved, "TodoCloud.Desktop/session-v1"u8.ToArray(), DataProtectionScope.CurrentUser);
+    Check(!Encoding.UTF8.GetString(json).Contains("correct-password"), "no password in saved session");
+    using (var restarted = Start())
+    {
+        Check(restarted.RestoreSession() && restarted.Email == "user@example.com", "restart without login");
+        var ideas = await restarted.ListIdeasAsync();
+        Check(ideas.Count == 1 && ideas[0].Id == 42 && ideas[0].Items[0].Content == "细节", "idea response");
+    }
+    using (var afterRefresh = Start())
+    {
+        Check(afterRefresh.RestoreSession(), "restart after refresh");
+        await afterRefresh.CreateIdeaAsync("新想法");
+        await afterRefresh.UpdateIdeaAsync(42, "修改正文");
+        await afterRefresh.DeleteIdeaAsync(42);
+        await afterRefresh.LogoutAsync();
+        Check(!afterRefresh.IsSignedIn && handler.Step == 8, "logout and request sequence");
+    }
+    using (var loggedOut = Start())
+        Check(!loggedOut.RestoreSession() && !File.Exists(path), "logout survives restart");
+
+    foreach (var status in new[] { HttpStatusCode.ServiceUnavailable, HttpStatusCode.Unauthorized })
+    {
+        File.WriteAllBytes(path, saved);
+        using var client = new CloudApi(new HttpClient(new RefreshErrorHandler(status)), new WindowsSessionStore(path));
+        Check(client.RestoreSession(), "restore before refresh error");
+        await ExpectFailureAsync(() => client.ListIdeasAsync());
+        var keep = status == HttpStatusCode.ServiceUnavailable;
+        Check(client.IsSignedIn == keep && File.Exists(path) == keep, "only invalid credentials clear session");
+    }
+
+    File.WriteAllBytes(path, saved);
+    using (var offline = new CloudApi(new HttpClient(new OfflineHandler()), new WindowsSessionStore(path)))
+    {
+        Check(offline.RestoreSession(), "offline restart");
+        await ExpectFailureAsync(() => offline.ListIdeasAsync());
+        Check(offline.IsSignedIn && File.ReadAllBytes(path).SequenceEqual(saved), "network failure retains session");
+        await offline.LogoutAsync();
+        Check(!File.Exists(path) && !offline.IsSignedIn, "offline logout");
+    }
+
+    File.WriteAllText(path, "broken");
+    using (var corrupt = Start())
+    {
+        try
+        {
+            corrupt.RestoreSession();
+            throw new Exception("Damaged session unexpectedly accepted");
+        }
+        catch (CloudApiException)
+        {
+            Check(!corrupt.IsSignedIn && !File.Exists(path), "damaged credentials discarded");
+        }
+    }
+    using var unwritable = new CloudApi(new HttpClient(new ScriptedHandler()), new WindowsSessionStore(directory.FullName));
+    await unwritable.LoginAsync("user@example.com", "correct-password");
+    Check(unwritable.IsSignedIn && unwritable.SessionWarning is not null, "storage failure leaves login usable");
+}
+finally
+{
+    File.Delete(path);
+    directory.Delete();
+}
+
 using var invalidApi = new CloudApi(new HttpClient(new InvalidLoginHandler()));
 try
 {
@@ -25,11 +93,35 @@ catch (CloudApiException ex)
 {
     Check(ex.Message.Contains("邮箱错误或密码错误") && !invalidApi.IsSignedIn, "login error response");
 }
-Console.WriteLine("CloudApi smoke tests passed: login, token refresh, inbox CRUD, logout, login error.");
+Console.WriteLine("CloudApi smoke tests passed: encrypted restart, refresh rotation, inbox CRUD, logout, offline, expired and damaged sessions, storage and login errors.");
+
+static async Task ExpectFailureAsync(Func<Task> action)
+{
+    try { await action(); }
+    catch (CloudApiException) { return; }
+    throw new Exception("Expected CloudApiException");
+}
 
 static void Check(bool condition, string label)
 {
     if (!condition) throw new Exception($"Failed: {label}");
+}
+
+sealed class OfflineHandler : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        => throw new HttpRequestException("Offline");
+}
+
+sealed class RefreshErrorHandler(HttpStatusCode status) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        => Task.FromResult(new HttpResponseMessage(request.RequestUri?.AbsolutePath switch
+        {
+            "/api/v1/ideas" => HttpStatusCode.Unauthorized,
+            "/api/v1/auth/refresh" => status,
+            _ => throw new Exception("Unexpected request while restoring a session"),
+        }));
 }
 
 sealed class InvalidLoginHandler : HttpMessageHandler
@@ -76,6 +168,7 @@ sealed class ScriptedHandler : HttpMessageHandler
                 Check(path == "/api/v1/ideas" && request.Headers.Authorization?.Parameter == "a2", "retried inbox request");
                 return Json("""[{"id":42,"content":"一条想法","duration_minutes":30,"start_at":null,"due_at":null,"items":[{"content":"细节"}],"updated_at":"2026-12-11T10:00:00Z"}]""");
             case 5:
+                Check(request.Headers.Authorization?.Parameter == "a2", "rotated access token after restart");
                 Check(request.Method == HttpMethod.Post && path == "/api/v1/ideas" && JsonValue(body, "content") == "新想法", "create request");
                 return Json("{}");
             case 6:

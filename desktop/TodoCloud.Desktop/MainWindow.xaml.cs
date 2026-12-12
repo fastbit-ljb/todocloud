@@ -7,15 +7,35 @@ namespace TodoCloud.Desktop;
 
 public partial class MainWindow : Window
 {
-    private readonly CloudApi _api = new();
+    private readonly CloudApi _api = new(store: WindowsSessionStore.ForCurrentUser());
     private IReadOnlyList<InboxIdea> _ideas = [];
     private bool _busy;
 
     public MainWindow()
     {
         InitializeComponent();
-        EmailBox.Focus();
+        Loaded += Window_Loaded;
         Closed += (_, _) => _api.Dispose();
+    }
+
+    private async void Window_Loaded(object sender, RoutedEventArgs e)
+    {
+        Loaded -= Window_Loaded;
+        try
+        {
+            if (_api.RestoreSession())
+            {
+                await OpenInboxAsync();
+                return;
+            }
+        }
+        catch (CloudApiException ex)
+        {
+            LoginError.Text = ex.Message;
+            LoginError.Visibility = Visibility.Visible;
+        }
+        LoginView.Visibility = Visibility.Visible;
+        EmailBox.Focus();
     }
 
     private void PasswordBox_KeyDown(object sender, KeyEventArgs e)
@@ -44,27 +64,12 @@ public partial class MainWindow : Window
         {
             await _api.LoginAsync(email, PasswordBox.Password);
             PasswordBox.Clear();
-            if (!string.Equals(AccountText.Text, _api.Email, StringComparison.OrdinalIgnoreCase))
-                ClearInbox();
-            AccountText.Text = _api.Email;
-            LoginView.Visibility = Visibility.Collapsed;
-            InboxView.Visibility = Visibility.Visible;
-            try
-            {
-                await LoadIdeasAsync();
-            }
-            catch (CloudApiException ex)
-            {
-                if (_api.IsSignedIn)
-                    StatusText.Text = ex.Message;
-                else
-                    ShowExpiredLogin(ex.Message);
-            }
         }
         catch (CloudApiException ex)
         {
             LoginError.Text = ex.Message;
             LoginError.Visibility = Visibility.Visible;
+            return;
         }
         finally
         {
@@ -72,6 +77,17 @@ public partial class MainWindow : Window
             LoginButton.IsEnabled = true;
             _busy = false;
         }
+        await OpenInboxAsync();
+    }
+
+    private Task OpenInboxAsync()
+    {
+        if (!string.Equals(AccountText.Text, _api.Email, StringComparison.OrdinalIgnoreCase))
+            ClearInbox();
+        AccountText.Text = _api.Email;
+        LoginView.Visibility = Visibility.Collapsed;
+        InboxView.Visibility = Visibility.Visible;
+        return RunBusyAsync(LoadIdeasAsync);
     }
 
     private void QuickIdeaBox_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -103,7 +119,7 @@ public partial class MainWindow : Window
                 await LoadIdeasAsync();
                 StatusText.Text = "已保存并同步到云端。";
             }
-            catch (CloudApiException)
+            catch (CloudApiException) when (_api.IsSignedIn)
             {
                 StatusText.Text = "已保存到云端，但列表刷新失败，请点“刷新”。";
             }
@@ -245,7 +261,7 @@ public partial class MainWindow : Window
                 await LoadIdeasAsync();
                 StatusText.Text = "修改已同步到云端。";
             }
-            catch (CloudApiException)
+            catch (CloudApiException) when (_api.IsSignedIn)
             {
                 StatusText.Text = "修改已保存到云端，但列表刷新失败，请点“刷新”。";
             }
@@ -266,7 +282,7 @@ public partial class MainWindow : Window
                 await LoadIdeasAsync();
                 StatusText.Text = "想法已删除。";
             }
-            catch (CloudApiException)
+            catch (CloudApiException) when (_api.IsSignedIn)
             {
                 StatusText.Text = "已从云端删除，但列表刷新失败，请点“刷新”。";
             }
@@ -283,6 +299,9 @@ public partial class MainWindow : Window
             await _api.LogoutAsync();
             ClearInbox();
             AccountText.Text = "";
+            EmailBox.Clear();
+            LoginError.Text = _api.SessionWarning;
+            LoginError.Visibility = _api.SessionWarning is null ? Visibility.Collapsed : Visibility.Visible;
             InboxView.Visibility = Visibility.Collapsed;
             LoginView.Visibility = Visibility.Visible;
             EmailBox.Focus();
@@ -299,7 +318,8 @@ public partial class MainWindow : Window
         _ideas = [];
         QuickIdeaBox.Clear();
         SearchBox.Clear();
-        RenderIdeas();
+        CountText.Text = "想法";
+        IdeaList.Children.Clear();
     }
 
     private async Task RunBusyAsync(Func<Task> action)
@@ -319,6 +339,8 @@ public partial class MainWindow : Window
         }
         finally
         {
+            SessionWarning.Text = _api.SessionWarning;
+            SessionWarning.Visibility = _api.SessionWarning is null ? Visibility.Collapsed : Visibility.Visible;
             InboxView.IsEnabled = true;
             _busy = false;
         }
@@ -330,8 +352,10 @@ public partial class MainWindow : Window
     {
         InboxView.Visibility = Visibility.Collapsed;
         LoginView.Visibility = Visibility.Visible;
-        LoginError.Text = message;
+        LoginError.Text = _api.SessionWarning is null ? message : $"{message} {_api.SessionWarning}";
         LoginError.Visibility = Visibility.Visible;
+        EmailBox.Text = AccountText.Text;
+        PasswordBox.Focus();
     }
 
     private static string? FormatDate(string? raw)
