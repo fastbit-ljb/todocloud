@@ -17,6 +17,7 @@ TodoCloud 是一个 Android 待办事项应用，支持云端登录、任务同�
 - 收件匣（想法）与 AI 计划：把选中的想法和已有任务排成可编辑的日程
 - 日历视图、桌面日历小部件、可自定义的提前提醒和闹钟式提醒
 - 从截图或聊天文字由 AI 提取待确认任务
+- 个人记忆混合检索 RAG（`server/app/rag.py` + `POST /api/v1/rag/search`）：支持 240 字重叠分块、BM25 + 向量双路 RRF 融合、绝对阈值无依据拒答、只读防指令注入与 `[M#]` 引用核验；30 题消融评测见 [server/eval/rag_eval_report.md](server/eval/rag_eval_report.md)
 - 服务端部署在 Docker Compose 上（PostgreSQL、Redis、MinIO、Celery worker）
 
 术语定义见 [CONTEXT.md](CONTEXT.md)。
