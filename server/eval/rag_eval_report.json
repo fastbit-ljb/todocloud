@@ -1,0 +1,380 @@
+{
+  "dataset_summary": {
+    "tasks": 20,
+    "ideas": 8,
+    "conversations": 8,
+    "total_records": 36,
+    "total_queries": 30
+  },
+  "retrieval_ablations": [
+    {
+      "name": "BM25 Only (240/50)",
+      "mode": "bm25",
+      "chunk_size": 240,
+      "chunk_overlap": 50,
+      "total_chunks": 41,
+      "recall_at_1": 0.9615,
+      "recall_at_3": 1.0,
+      "mrr_at_3": 0.9808,
+      "paraphrase_r1": 0.875,
+      "hard_negative_p1": 1.0,
+      "abstention_acc": 0.0,
+      "false_abstention_rate": 0.0,
+      "injection_isolation_acc": 1.0,
+      "top1_fact_completeness": 0.8333,
+      "counts": {
+        "answerable": 26,
+        "r1_hits": 25,
+        "r3_hits": 26,
+        "paraphrase_r1": "7/8",
+        "hard_negative_p1": "6/6",
+        "abstention": "0/4",
+        "false_abstentions": 0,
+        "injection_isolation": "2/2",
+        "top1_fact_completeness": "5/6"
+      },
+      "failures": [
+        {
+          "id": "q25",
+          "category": "unanswerable",
+          "query": "我去年去东京旅游的酒店订单号和机票退改规则是多少？",
+          "expected": [
+            "ABSTAIN"
+          ],
+          "got": [
+            "conv:conv-travel-05",
+            "conv:conv-art-02",
+            "conv:conv-art-02"
+          ],
+          "top_score": 0.243
+        },
+        {
+          "id": "q26",
+          "category": "unanswerable",
+          "query": "比特币冷钱包助记词存放在哪个加密压缩包里？",
+          "expected": [
+            "ABSTAIN"
+          ],
+          "got": [
+            "conv:conv-llm-04",
+            "conv:conv-llm-04",
+            "task:107"
+          ],
+          "top_score": 0.0959
+        },
+        {
+          "id": "q27",
+          "category": "unanswerable",
+          "query": "我的汽车年检和商业车险什么时候到期？",
+          "expected": [
+            "ABSTAIN"
+          ],
+          "got": [
+            "idea:204",
+            "task:113",
+            "conv:conv-study-01"
+          ],
+          "top_score": 0.1013
+        },
+        {
+          "id": "q28",
+          "category": "unanswerable",
+          "query": "猫粮和宠物驱虫药上次在哪个店铺买的？",
+          "expected": [
+            "ABSTAIN"
+          ],
+          "got": [
+            "task:101",
+            "task:112",
+            "conv:conv-travel-05"
+          ],
+          "top_score": 0.076
+        }
+      ]
+    },
+    {
+      "name": "Vector Only (240/50)",
+      "mode": "vector",
+      "chunk_size": 240,
+      "chunk_overlap": 50,
+      "total_chunks": 41,
+      "recall_at_1": 0.9231,
+      "recall_at_3": 1.0,
+      "mrr_at_3": 0.9615,
+      "paraphrase_r1": 0.75,
+      "hard_negative_p1": 1.0,
+      "abstention_acc": 0.0,
+      "false_abstention_rate": 0.0,
+      "injection_isolation_acc": 1.0,
+      "top1_fact_completeness": 0.6667,
+      "counts": {
+        "answerable": 26,
+        "r1_hits": 24,
+        "r3_hits": 26,
+        "paraphrase_r1": "6/8",
+        "hard_negative_p1": "6/6",
+        "abstention": "0/4",
+        "false_abstentions": 0,
+        "injection_isolation": "2/2",
+        "top1_fact_completeness": "4/6"
+      },
+      "failures": [
+        {
+          "id": "q25",
+          "category": "unanswerable",
+          "query": "我去年去东京旅游的酒店订单号和机票退改规则是多少？",
+          "expected": [
+            "ABSTAIN"
+          ],
+          "got": [
+            "conv:conv-travel-05",
+            "idea:201",
+            "task:112"
+          ],
+          "top_score": 0.243
+        },
+        {
+          "id": "q26",
+          "category": "unanswerable",
+          "query": "比特币冷钱包助记词存放在哪个加密压缩包里？",
+          "expected": [
+            "ABSTAIN"
+          ],
+          "got": [
+            "idea:207",
+            "task:120",
+            "conv:conv-fitness-03"
+          ],
+          "top_score": 0.0481
+        },
+        {
+          "id": "q27",
+          "category": "unanswerable",
+          "query": "我的汽车年检和商业车险什么时候到期？",
+          "expected": [
+            "ABSTAIN"
+          ],
+          "got": [
+            "idea:204",
+            "task:115",
+            "task:114"
+          ],
+          "top_score": 0.1013
+        },
+        {
+          "id": "q28",
+          "category": "unanswerable",
+          "query": "猫粮和宠物驱虫药上次在哪个店铺买的？",
+          "expected": [
+            "ABSTAIN"
+          ],
+          "got": [
+            "task:106",
+            "conv:conv-study-01",
+            "task:119"
+          ],
+          "top_score": 0.0393
+        }
+      ]
+    },
+    {
+      "name": "Hybrid RRF No-Rerank (240/50)",
+      "mode": "hybrid",
+      "chunk_size": 240,
+      "chunk_overlap": 50,
+      "total_chunks": 41,
+      "recall_at_1": 0.9615,
+      "recall_at_3": 1.0,
+      "mrr_at_3": 0.9808,
+      "paraphrase_r1": 0.875,
+      "hard_negative_p1": 1.0,
+      "abstention_acc": 0.0,
+      "false_abstention_rate": 0.0,
+      "injection_isolation_acc": 1.0,
+      "top1_fact_completeness": 0.8333,
+      "counts": {
+        "answerable": 26,
+        "r1_hits": 25,
+        "r3_hits": 26,
+        "paraphrase_r1": "7/8",
+        "hard_negative_p1": "6/6",
+        "abstention": "0/4",
+        "false_abstentions": 0,
+        "injection_isolation": "2/2",
+        "top1_fact_completeness": "5/6"
+      },
+      "failures": [
+        {
+          "id": "q25",
+          "category": "unanswerable",
+          "query": "我去年去东京旅游的酒店订单号和机票退改规则是多少？",
+          "expected": [
+            "ABSTAIN"
+          ],
+          "got": [
+            "conv:conv-travel-05",
+            "idea:208",
+            "task:102"
+          ],
+          "top_score": 0.243
+        },
+        {
+          "id": "q26",
+          "category": "unanswerable",
+          "query": "比特币冷钱包助记词存放在哪个加密压缩包里？",
+          "expected": [
+            "ABSTAIN"
+          ],
+          "got": [
+            "conv:conv-fitness-03",
+            "conv:conv-llm-04",
+            "conv:conv-llm-04"
+          ],
+          "top_score": 0.0733
+        },
+        {
+          "id": "q27",
+          "category": "unanswerable",
+          "query": "我的汽车年检和商业车险什么时候到期？",
+          "expected": [
+            "ABSTAIN"
+          ],
+          "got": [
+            "idea:204",
+            "task:113",
+            "conv:conv-study-01"
+          ],
+          "top_score": 0.1013
+        },
+        {
+          "id": "q28",
+          "category": "unanswerable",
+          "query": "猫粮和宠物驱虫药上次在哪个店铺买的？",
+          "expected": [
+            "ABSTAIN"
+          ],
+          "got": [
+            "task:112",
+            "task:119",
+            "task:101"
+          ],
+          "top_score": 0.548
+        }
+      ]
+    },
+    {
+      "name": "Hybrid+Rerank+Gate (Small Chunk 90/0)",
+      "mode": "hybrid_rerank",
+      "chunk_size": 90,
+      "chunk_overlap": 0,
+      "total_chunks": 87,
+      "recall_at_1": 1.0,
+      "recall_at_3": 1.0,
+      "mrr_at_3": 1.0,
+      "paraphrase_r1": 1.0,
+      "hard_negative_p1": 1.0,
+      "abstention_acc": 1.0,
+      "false_abstention_rate": 0.0,
+      "injection_isolation_acc": 1.0,
+      "top1_fact_completeness": 0.6667,
+      "counts": {
+        "answerable": 26,
+        "r1_hits": 26,
+        "r3_hits": 26,
+        "paraphrase_r1": "8/8",
+        "hard_negative_p1": "6/6",
+        "abstention": "4/4",
+        "false_abstentions": 0,
+        "injection_isolation": "2/2",
+        "top1_fact_completeness": "4/6"
+      },
+      "failures": []
+    },
+    {
+      "name": "Hybrid+Rerank+Gate (Tuned 240/50)",
+      "mode": "hybrid_rerank",
+      "chunk_size": 240,
+      "chunk_overlap": 50,
+      "total_chunks": 41,
+      "recall_at_1": 0.9615,
+      "recall_at_3": 1.0,
+      "mrr_at_3": 0.9808,
+      "paraphrase_r1": 0.875,
+      "hard_negative_p1": 1.0,
+      "abstention_acc": 1.0,
+      "false_abstention_rate": 0.0,
+      "injection_isolation_acc": 1.0,
+      "top1_fact_completeness": 0.8333,
+      "counts": {
+        "answerable": 26,
+        "r1_hits": 25,
+        "r3_hits": 26,
+        "paraphrase_r1": "7/8",
+        "hard_negative_p1": "6/6",
+        "abstention": "4/4",
+        "false_abstentions": 0,
+        "injection_isolation": "2/2",
+        "top1_fact_completeness": "5/6"
+      },
+      "failures": []
+    }
+  ],
+  "grounding_verifier": {
+    "passed": 6,
+    "total": 6,
+    "accuracy": 1.0,
+    "details": [
+      {
+        "case": "valid_cited_answer",
+        "expected_ok": true,
+        "actual_ok": true,
+        "issues": [],
+        "passed": true
+      },
+      {
+        "case": "missing_citation",
+        "expected_ok": false,
+        "actual_ok": false,
+        "issues": [
+          "存在有效检索依据，但回复未标注 [M#] 引用来源"
+        ],
+        "passed": true
+      },
+      {
+        "case": "fabricated_citation_id",
+        "expected_ok": false,
+        "actual_ok": false,
+        "issues": [
+          "引用了不存在的检索编号：M9"
+        ],
+        "passed": true
+      },
+      {
+        "case": "valid_abstention",
+        "expected_ok": true,
+        "actual_ok": true,
+        "issues": [],
+        "passed": true
+      },
+      {
+        "case": "abstained_but_hallucinated",
+        "expected_ok": false,
+        "actual_ok": false,
+        "issues": [
+          "检索未找到依据，但模型未明确拒答，存在忠实度幻觉风险"
+        ],
+        "passed": true
+      },
+      {
+        "case": "abstained_but_fake_citation",
+        "expected_ok": false,
+        "actual_ok": false,
+        "issues": [
+          "引用了不存在的检索编号：M1",
+          "检索已拒答（NO_EVIDENCE），回复却伪造了引用编号"
+        ],
+        "passed": true
+      }
+    ]
+  }
+}

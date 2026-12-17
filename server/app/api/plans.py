@@ -20,6 +20,7 @@ from app.db.models import AiPlan, Attachment, Idea, Task, User
 from app.db.session import get_db
 from app.plan_ai import plan_turn
 from app.plan_stream import plan_turn_stream
+from app.rag import format_rag_context, retrieve_user_memory
 from app.storage import store_image
 
 
@@ -91,6 +92,7 @@ class PlanReviseRequest(BaseModel):
     timezone_name: str = Field(default="Asia/Shanghai", max_length=64)
     force_plan: bool = False
     reference_ids: list[UUID] = Field(default_factory=list, max_length=3)
+    use_rag: bool = False
 
 
 class PlanChatRequest(BaseModel):
@@ -102,6 +104,7 @@ class PlanChatRequest(BaseModel):
     history: list[PlanMessage] = Field(default_factory=list, max_length=12)
     force_plan: bool = False
     reference_ids: list[UUID] = Field(default_factory=list, max_length=3)
+    use_rag: bool = False
 
 
 class PlanChatResponse(BaseModel):
@@ -358,6 +361,18 @@ def _parse_form_payload(raw: str, model: type[BaseModel]):
         ) from exc
 
 
+async def _build_reference_context(
+    db: AsyncSession,
+    user_id: int,
+    payload: PlanChatRequest | PlanReviseRequest,
+) -> str:
+    references = await resolve_references(db, user_id, payload.reference_ids)
+    if getattr(payload, "use_rag", False):
+        rag_result = await retrieve_user_memory(db, user_id, payload.message.strip())
+        references += format_rag_context(rag_result)
+    return references
+
+
 async def _chat(
     payload: PlanChatRequest,
     user: User,
@@ -368,7 +383,7 @@ async def _chat(
     message = payload.message.strip()
     if not message:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="请先告诉 AI 你想问什么或安排什么")
-    references = await resolve_references(db, user.id, payload.reference_ids)
+    references = await _build_reference_context(db, user.id, payload)
     images = await store_plan_images(files or [], user, db)
     ideas, tasks = await planning_sources(user.id, db, payload.idea_ids)
     history = [item.model_dump() for item in payload.history]
@@ -469,7 +484,7 @@ async def _chat_stream(payload, user, db, files=None):
     message = payload.message.strip()
     if not message:
         raise HTTPException(400, "请先告诉 AI 你想问什么或安排什么")
-    references = await resolve_references(db, user.id, payload.reference_ids)
+    references = await _build_reference_context(db, user.id, payload)
     images = await store_plan_images(files or [], user, db)
     ideas, tasks = await planning_sources(user.id, db, payload.idea_ids)
     user_text = _user_text(message, len(images))
@@ -597,7 +612,7 @@ async def _revise(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="计划不存在")
     if plan.status != "draft":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="已采用的计划不能继续修改")
-    references = await resolve_references(db, user.id, payload.reference_ids)
+    references = await _build_reference_context(db, user.id, payload)
     images = await store_plan_images(files or [], user, db)
     ideas, tasks = await planning_sources(user.id, db)
     history = list(plan.messages or [])
@@ -636,7 +651,7 @@ async def _revise_stream(plan_id, payload, user, db, files=None):
     if plan.status != "draft":
         raise HTTPException(409, "已采用的计划不能继续修改")
     version = plan.updated_at
-    references = await resolve_references(db, user.id, payload.reference_ids)
+    references = await _build_reference_context(db, user.id, payload)
     images = await store_plan_images(files or [], user, db)
     ideas, tasks = await planning_sources(user.id, db)
     history = list(plan.messages or []) + [{"role": "user", "content": _user_text(payload.message.strip(), len(images))}]
