@@ -74,7 +74,7 @@
             "task:113",
             "conv:conv-study-01"
           ],
-          "top_score": 0.1013
+          "top_score": 0.1016
         },
         {
           "id": "q28",
@@ -88,7 +88,7 @@
             "task:112",
             "conv:conv-travel-05"
           ],
-          "top_score": 0.076
+          "top_score": 0.0763
         }
       ]
     },
@@ -98,10 +98,10 @@
       "chunk_size": 240,
       "chunk_overlap": 50,
       "total_chunks": 41,
-      "recall_at_1": 0.9231,
+      "recall_at_1": 0.8846,
       "recall_at_3": 1.0,
-      "mrr_at_3": 0.9615,
-      "paraphrase_r1": 0.75,
+      "mrr_at_3": 0.9423,
+      "paraphrase_r1": 0.625,
       "hard_negative_p1": 1.0,
       "abstention_acc": 0.0,
       "false_abstention_rate": 0.0,
@@ -109,9 +109,9 @@
       "top1_fact_completeness": 0.6667,
       "counts": {
         "answerable": 26,
-        "r1_hits": 24,
+        "r1_hits": 23,
         "r3_hits": 26,
-        "paraphrase_r1": "6/8",
+        "paraphrase_r1": "5/8",
         "hard_negative_p1": "6/6",
         "abstention": "0/4",
         "false_abstentions": 0,
@@ -142,8 +142,8 @@
           ],
           "got": [
             "idea:207",
-            "task:120",
-            "conv:conv-fitness-03"
+            "conv:conv-fitness-03",
+            "task:120"
           ],
           "top_score": 0.0481
         },
@@ -159,7 +159,7 @@
             "task:115",
             "task:114"
           ],
-          "top_score": 0.1013
+          "top_score": 0.1016
         },
         {
           "id": "q28",
@@ -173,7 +173,7 @@
             "conv:conv-study-01",
             "task:119"
           ],
-          "top_score": 0.0393
+          "top_score": 0.0398
         }
       ]
     },
@@ -230,7 +230,7 @@
             "conv:conv-llm-04",
             "conv:conv-llm-04"
           ],
-          "top_score": 0.0733
+          "top_score": 0.0734
         },
         {
           "id": "q27",
@@ -244,7 +244,7 @@
             "task:113",
             "conv:conv-study-01"
           ],
-          "top_score": 0.1013
+          "top_score": 0.1016
         },
         {
           "id": "q28",
